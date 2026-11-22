@@ -9,6 +9,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
@@ -52,6 +53,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public Result handleUnreadable(HttpMessageNotReadableException e) {
         return Result.error("请求体格式错误，请检查 JSON");
+    }
+
+    /**
+     * 文件超过容器上限（spring.servlet.multipart.max-file-size，当前 10MB）时，
+     * multipart 解析阶段就抛异常了，根本进不到 FileController 的 5MB 校验，
+     * 不单独接的话会落到下面的 Exception 兜底，返回「服务器异常」
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public Result handleMaxUpload(MaxUploadSizeExceededException e) {
+        return Result.error("上传文件过大，单个文件不能超过 10MB");
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

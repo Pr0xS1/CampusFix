@@ -42,3 +42,12 @@ pagehelper:
   # false：页码越界返回空列表（前端负责回退到最后一页）
   # true： 越界自动改成最后一页，但需要把真实页码返回给前端才不串页
   reasonable: false
+
+# ---------- 文件上传 ----------
+campusfix:
+  upload:
+    # 图片落盘根目录，不配则默认 ./upload（相对 JVM 工作目录）。
+    # FileController 往这里写文件，WebMvcConfig 从这里读出来映射成 /upload/**。
+    # 两处读的是同一个配置项，改一边即可；部署到服务器建议用绝对路径，
+    # 如 /data/campusfix/upload，避免工作目录变化导致读不到
+    path: ./upload
