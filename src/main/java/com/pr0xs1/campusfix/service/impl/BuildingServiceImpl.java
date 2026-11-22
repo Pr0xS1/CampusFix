@@ -20,17 +20,24 @@ public class BuildingServiceImpl implements BuildingService {
 
     @Override
     public PageResult pageQuery(BuildingQueryParam param) {
+        // 动态 SQL 用 <if> 判空，不用再把 null 转空串；但空格必须去掉，
+        // 否则 LIKE '%  楼  %' 一条都查不到
+        if (param.getKeyword() != null) {
+            param.setKeyword(param.getKeyword().trim());
+        }
+        if (param.getCampus() != null) {
+            param.setCampus(param.getCampus().trim());
+        }
+
         Integer page = param.getPage();
         Integer pageSize = param.getPageSize();
-        String keyword = (param.getKeyword() == null) ? "" : param.getKeyword().trim();
-        String campus  = (param.getCampus()  == null) ? "" : param.getCampus().trim();
         page = (page == null || page < 1) ? 1 : page;
         pageSize = (pageSize == null || pageSize < 1 || pageSize > 100) ? 10 : pageSize;
 
         // PageHelper 用 ThreadLocal 传分页参数：startPage 之后必须紧跟这一条查询，
         // 中间不能插任何其他 SQL，否则参数会被那条 SQL 吃掉，列表变成全表
         PageHelper.startPage(page, pageSize);
-        List<Building> rows = buildingMapper.list(keyword, campus);
+        List<Building> rows = buildingMapper.list(param);
         PageInfo<Building> info = new PageInfo<>(rows);   // 必须包 mapper 原样的 List，total 才准
         return new PageResult(info.getTotal(), info.getList());
     }

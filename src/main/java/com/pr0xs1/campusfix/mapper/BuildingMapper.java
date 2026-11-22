@@ -1,6 +1,7 @@
 package com.pr0xs1.campusfix.mapper;
 
 import com.pr0xs1.campusfix.pojo.Building;
+import com.pr0xs1.campusfix.pojo.BuildingQueryParam;
 import org.apache.ibatis.annotations.*;
 
 import java.util.List;
@@ -9,23 +10,12 @@ import java.util.List;
 public interface BuildingMapper {
     /**
      * 分页查询（分页交给 PageHelper，SQL 里不写 LIMIT）
+     * SQL 写在 resources/mapper/BuildingMapper.xml，条件用 if 标签动态拼接
      *
-     * @param keyword 关键字
-     * @param campus  校区
+     * @param param 查询参数：keyword / campus
      * @return 查询结果
      */
-    @Select("SELECT b.*, " +
-            "  (SELECT COUNT(*) FROM repair_order o " +
-            "     WHERE o.building_id = b.id AND o.is_deleted = 0 " +
-            "       AND o.create_time >= DATE_FORMAT(CURDATE(), '%Y-%m-01') " +
-            "       AND o.create_time <  DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')" +
-            "  ) AS month_count " +
-            "FROM building b WHERE 1 = 1 " +
-            "  AND (b.name LIKE CONCAT('%', #{keyword}, '%') " +
-            "    OR b.code LIKE CONCAT('%', #{keyword}, '%')) " +
-            "  AND (#{campus} = '' OR b.campus = #{campus}) " +
-            "ORDER BY b.id ASC")
-    List<Building> list(@Param("keyword") String keyword, @Param("campus") String campus);
+    List<Building> list(BuildingQueryParam param);
 
     @Select("SELECT * FROM building WHERE id = #{id}")
     Building getById(@Param("id") Integer id);

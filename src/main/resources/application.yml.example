@@ -25,6 +25,10 @@ spring:
 
 # ---------- MyBatis ----------
 mybatis:
+  # XML 映射文件位置。mybatis-spring-boot-starter 4.0.x 没有默认值，
+  # 不配这一行，resources/mapper 下的 XML 不会加载，调用时报
+  # Invalid bound statement (not found)
+  mapper-locations: classpath*:/mapper/**/*.xml
   configuration:
     # 打印执行的 SQL 与参数，联调时必需；上线可删掉这一行
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl

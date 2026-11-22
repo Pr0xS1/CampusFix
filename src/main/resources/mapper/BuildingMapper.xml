@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pr0xs1.campusfix.mapper.BuildingMapper">
+
+    <!--
+        楼宇分页查询
+        分页交给 PageHelper，这里不写 LIMIT；startPage 之后必须紧跟这一条查询
+    -->
+    <select id="list" resultType="com.pr0xs1.campusfix.pojo.Building">
+        SELECT b.*,
+               (SELECT COUNT(*) FROM repair_order o
+                 WHERE o.building_id = b.id
+                   AND o.is_deleted = 0
+                   AND o.create_time &gt;= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+                   AND o.create_time &lt;  DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')
+               ) AS month_count
+        FROM building b
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (b.name LIKE CONCAT('%', #{keyword}, '%')
+                  OR b.code LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="campus != null and campus != ''">
+                AND b.campus = #{campus}
+            </if>
+        </where>
+        ORDER BY b.id ASC
+    </select>
+
+</mapper>
