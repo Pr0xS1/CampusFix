@@ -2,6 +2,8 @@ package com.pr0xs1.campusfix.exception;
 
 import com.pr0xs1.campusfix.pojo.Result;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.BindException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -34,6 +36,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public Result handleTypeMismatch(MethodArgumentTypeMismatchException e) {
         return Result.error("参数「" + e.getName() + "」格式不正确");
+    }
+
+    /**
+     * 参数对象（如 BuildingQueryParam）绑定失败时抛的是 BindException，
+     * 不是上面的 MethodArgumentTypeMismatchException，两者都要接
+     */
+    @ExceptionHandler(BindException.class)
+    public Result handleBind(BindException e) {
+        FieldError fieldError = e.getFieldError();
+        String field = (fieldError == null) ? "" : fieldError.getField();
+        return Result.error("参数「" + field + "」格式不正确");
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

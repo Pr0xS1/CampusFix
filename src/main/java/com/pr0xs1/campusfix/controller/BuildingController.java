@@ -1,6 +1,7 @@
 package com.pr0xs1.campusfix.controller;
 
 import com.pr0xs1.campusfix.pojo.Building;
+import com.pr0xs1.campusfix.pojo.BuildingQueryParam;
 import com.pr0xs1.campusfix.pojo.Result;
 import com.pr0xs1.campusfix.service.BuildingService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,13 +14,8 @@ public class BuildingController {
     private BuildingService buildingService;
 
     @GetMapping
-    public Result page(
-            @RequestParam(defaultValue = "1")  Integer page,
-            @RequestParam(defaultValue = "10") Integer pageSize,
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String campus
-    ) {
-        return Result.success(buildingService.pageQuery(page, pageSize, keyword, campus));
+    public Result page(BuildingQueryParam param) {
+        return Result.success(buildingService.pageQuery(param));
     }
 
     @GetMapping("/options")

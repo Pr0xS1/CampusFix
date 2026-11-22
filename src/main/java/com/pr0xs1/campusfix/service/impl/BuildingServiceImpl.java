@@ -5,6 +5,7 @@ import com.github.pagehelper.PageInfo;
 import com.pr0xs1.campusfix.exception.BusinessException;
 import com.pr0xs1.campusfix.mapper.BuildingMapper;
 import com.pr0xs1.campusfix.pojo.Building;
+import com.pr0xs1.campusfix.pojo.BuildingQueryParam;
 import com.pr0xs1.campusfix.pojo.PageResult;
 import com.pr0xs1.campusfix.service.BuildingService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,9 +19,11 @@ public class BuildingServiceImpl implements BuildingService {
     private BuildingMapper buildingMapper;
 
     @Override
-    public PageResult pageQuery(Integer page, Integer pageSize, String keyword, String campus) {
-        keyword = (keyword == null) ? "" : keyword.trim();
-        campus  = (campus == null) ? ""  : campus.trim();
+    public PageResult pageQuery(BuildingQueryParam param) {
+        Integer page = param.getPage();
+        Integer pageSize = param.getPageSize();
+        String keyword = (param.getKeyword() == null) ? "" : param.getKeyword().trim();
+        String campus  = (param.getCampus()  == null) ? "" : param.getCampus().trim();
         page = (page == null || page < 1) ? 1 : page;
         pageSize = (pageSize == null || pageSize < 1 || pageSize > 100) ? 10 : pageSize;
 
