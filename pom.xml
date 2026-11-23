@@ -66,6 +66,25 @@
             <artifactId>pagehelper-spring-boot-starter</artifactId>
             <version>4.1.1</version>
         </dependency>
+        <!-- JWT：0.10 起拆成 api / impl / jackson 三件套，缺 impl 会在运行时报找不到实现类 -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>0.13.0</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>0.13.0</version>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- 负责 claims 的 JSON 序列化，底层用 Jackson 2（与 Boot 4 的 Jackson 3 不冲突） -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>0.13.0</version>
+            <scope>runtime</scope>
+        </dependency>
 
     </dependencies>
 

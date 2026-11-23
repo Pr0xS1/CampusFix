@@ -51,3 +51,12 @@ campusfix:
     # 两处读的是同一个配置项，改一边即可；部署到服务器建议用绝对路径，
     # 如 /data/campusfix/upload，避免工作目录变化导致读不到
     path: ./upload
+
+  # ---------- JWT ----------
+  jwt:
+    # 签名密钥。HS256 要求至少 256 位密钥 = 32 个字符，少于 32 个字符应用启动时直接报错。
+    # 生成一个随机密钥：openssl rand -base64 48
+    # 注意别把真实密钥提交进仓库（本模板里写占位符就行）
+    secret: YOUR_JWT_SECRET_AT_LEAST_32_CHARS_LONG
+    # 有效期，支持 30m / 24h / 7d 这类写法；不配则默认 24h
+    expire: 24h
