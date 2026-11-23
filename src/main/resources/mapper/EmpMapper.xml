@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pr0xs1.campusfix.mapper.EmpMapper">
+
+    <!--
+        维修工分页查询
+        三个统计字段全部用子查询实时算：
+          working_count 在办（已派单 1、维修中 2）
+          month_count   本月完成（已完成 3、已评价 5，按 finish_time 归月）
+          avg_score     历史平均分，只算有评分的单
+        不落冗余字段，否则状态一变就要到处同步，迟早对不上
+    -->
+    <select id="list" resultType="com.pr0xs1.campusfix.pojo.EmpVO">
+        SELECT e.id,
+               e.username,
+               e.name,
+               e.gender,
+               e.image,
+               e.job,
+               CASE e.job
+                   WHEN 1 THEN '电工'
+                   WHEN 2 THEN '水暖'
+                   WHEN 3 THEN '木工'
+                   WHEN 4 THEN '多媒体'
+                   WHEN 5 THEN '网络'
+                   WHEN 6 THEN '空调'
+               END AS job_name,
+               e.entrydate,
+               e.dept_id,
+               d.name AS dept_name,
+               e.phone,
+               e.role,
+               e.status,
+               (SELECT COUNT(*) FROM repair_order o
+                 WHERE o.handler_id = e.id
+                   AND o.is_deleted = 0
+                   AND o.status IN (1, 2)
+               ) AS working_count,
+               (SELECT COUNT(*) FROM repair_order o
+                 WHERE o.handler_id = e.id
+                   AND o.is_deleted = 0
+                   AND o.status IN (3, 5)
+                   AND o.finish_time &gt;= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+                   AND o.finish_time &lt;  DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')
+               ) AS month_count,
+               (SELECT ROUND(AVG(o.score), 1) FROM repair_order o
+                 WHERE o.handler_id = e.id
+                   AND o.is_deleted = 0
+                   AND o.score IS NOT NULL
+               ) AS avg_score
+        FROM emp e
+        LEFT JOIN dept d ON d.id = e.dept_id
+        <where>
+            <if test="name != null and name != ''">
+                AND e.name LIKE CONCAT('%', #{name}, '%')
+            </if>
+            <if test="deptId != null">
+                AND e.dept_id = #{deptId}
+            </if>
+            <if test="job != null">
+                AND e.job = #{job}
+            </if>
+            <if test="status != null">
+                AND e.status = #{status}
+            </if>
+            <if test="role != null">
+                AND e.role = #{role}
+            </if>
+        </where>
+        ORDER BY e.id ASC
+    </select>
+
+</mapper>
