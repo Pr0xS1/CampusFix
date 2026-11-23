@@ -71,4 +71,100 @@
         ORDER BY e.id ASC
     </select>
 
+    <!--
+        详情：编辑弹窗回填用
+        故意不查 working_count / month_count / avg_score——弹窗不显示统计，
+        多三个子查询纯浪费
+    -->
+    <select id="getDetailById" resultType="com.pr0xs1.campusfix.pojo.EmpDetailVO">
+        SELECT e.id,
+               e.username,
+               e.name,
+               e.gender,
+               e.image,
+               e.job,
+               CASE e.job
+                   WHEN 1 THEN '电工'
+                   WHEN 2 THEN '水暖'
+                   WHEN 3 THEN '木工'
+                   WHEN 4 THEN '多媒体'
+                   WHEN 5 THEN '网络'
+                   WHEN 6 THEN '空调'
+               END AS job_name,
+               e.entrydate,
+               e.dept_id,
+               d.name AS dept_name,
+               e.phone,
+               e.role,
+               e.status
+        FROM emp e
+        LEFT JOIN dept d ON d.id = e.dept_id
+        WHERE e.id = #{id}
+    </select>
+
+    <!--
+        按 id 更新
+        password 用 <if> 控制：前端编辑弹窗留空表示"不修改密码"，
+        如果无条件 set，留空就会把密码写成空串，账号直接登不上。
+        其余字段（包括 job / dept_id）无条件更新，因为 Service 已经把
+        "非维修工清空工种和班组"归一化成 null 了，这里跟着写就行
+    -->
+    <update id="update">
+        UPDATE emp
+        <set>
+            <if test="username != null">username = #{username},</if>
+            <if test="name != null">name = #{name},</if>
+            <if test="gender != null">gender = #{gender},</if>
+            image = #{image},
+            job = #{job},
+            entrydate = #{entryDate},
+            dept_id = #{deptId},
+            phone = #{phone},
+            <if test="role != null">role = #{role},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="password != null and password != ''">
+                password = #{password},
+            </if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!--
+        派单候选
+        recommended 由 SQL 直接比较工种得出，不在 Java 里再算一遍：
+        传了工种范围就是 1，没传或工种不匹配就是 0
+        排序：推荐的在前，然后按手上在办工单数从少到多，让活少的人先接
+    -->
+    <select id="listOptions" resultType="com.pr0xs1.campusfix.pojo.EmpOptionVO">
+        SELECT e.id,
+               e.name,
+               CASE e.job
+                   WHEN 1 THEN '电工'
+                   WHEN 2 THEN '水暖'
+                   WHEN 3 THEN '木工'
+                   WHEN 4 THEN '多媒体'
+                   WHEN 5 THEN '网络'
+                   WHEN 6 THEN '空调'
+               END AS job_name,
+               d.name AS dept_name,
+               (SELECT COUNT(*) FROM repair_order o
+                 WHERE o.handler_id = e.id
+                   AND o.is_deleted = 0
+                   AND o.status IN (1, 2)
+               ) AS working_count,
+               <choose>
+                   <when test="jobs != null and jobs.size() > 0">
+                       IF(e.job IN
+                          <foreach collection="jobs" item="j" open="(" separator="," close=")">#{j}</foreach>
+                       , 1, 0) AS recommended
+                   </when>
+                   <otherwise>0 AS recommended</otherwise>
+               </choose>
+        FROM emp e
+        LEFT JOIN dept d ON d.id = e.dept_id
+        WHERE e.role = 2
+          AND e.status = 1
+        ORDER BY recommended DESC, working_count ASC, e.id ASC
+    </select>
+
 </mapper>
