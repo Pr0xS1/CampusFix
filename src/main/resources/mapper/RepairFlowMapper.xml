@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pr0xs1.campusfix.mapper.RepairFlowMapper">
+
+    <!--
+        追加流转记录
+        create_time 用数据库默认值 CURRENT_TIMESTAMP，不在 Java 里取时间：
+        单号和流转记录都用自己的时钟，会和库里其它时间对不上
+    -->
+    <insert id="insert">
+        INSERT INTO repair_flow
+            (order_id, action, from_status, to_status, operator_id, operator_name, content)
+        VALUES
+            (#{orderId}, #{action}, #{fromStatus}, #{toStatus}, #{operatorId}, #{operatorName}, #{content})
+    </insert>
+
+</mapper>

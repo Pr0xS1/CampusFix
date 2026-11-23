@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pr0xs1.campusfix.mapper.OrderMapper">
+
+    <!--
+        列表与详情共用的字典转换
+        放在 SQL 里做而不是 Service 里查字典表再用 Map 回填：
+        一次查询就带着中文名回来，不会出现 N+1，也不用维护一份 Java 字典
+    -->
+    <sql id="statusName">
+        CASE o.status
+            WHEN 0 THEN '待派单'
+            WHEN 1 THEN '已派单'
+            WHEN 2 THEN '维修中'
+            WHEN 3 THEN '已完成'
+            WHEN 4 THEN '已取消'
+            WHEN 5 THEN '已评价'
+        END
+    </sql>
+
+    <sql id="categoryName">
+        CASE o.category
+            WHEN 1 THEN '水电'
+            WHEN 2 THEN '门窗'
+            WHEN 3 THEN '多媒体'
+            WHEN 4 THEN '网络'
+            WHEN 5 THEN '空调'
+            WHEN 6 THEN '其他'
+        END
+    </sql>
+
+    <!--
+        报修单分页列表
+        分页交给 PageHelper，这里不写 LIMIT
+        waiting_minutes 只在待派单时有值：已派单之后该看处理时长，不是等待时长
+    -->
+    <select id="list" resultType="com.pr0xs1.campusfix.pojo.OrderVO">
+        SELECT o.id,
+               o.order_no,
+               o.reporter_name,
+               o.reporter_phone,
+               o.reporter_type,
+               o.building_id,
+               b.name AS building_name,
+               o.location,
+               o.category,
+               <include refid="categoryName"/> AS category_name,
+               o.urgency,
+               o.description,
+               o.status,
+               <include refid="statusName"/> AS status_name,
+               o.handler_id,
+               e.name AS handler_name,
+               o.create_time,
+               CASE WHEN o.status = 0
+                    THEN TIMESTAMPDIFF(MINUTE, o.create_time, NOW())
+               END AS waiting_minutes
+        FROM repair_order o
+        LEFT JOIN building b ON b.id = o.building_id
+        LEFT JOIN emp e ON e.id = o.handler_id
+        <where>
+            o.is_deleted = 0
+            <if test="orderNo != null and orderNo != ''">
+                AND o.order_no LIKE CONCAT('%', #{orderNo}, '%')
+            </if>
+            <if test="buildingId != null">
+                AND o.building_id = #{buildingId}
+            </if>
+            <if test="category != null">
+                AND o.category = #{category}
+            </if>
+            <if test="status != null">
+                AND o.status = #{status}
+            </if>
+            <if test="urgency != null">
+                AND o.urgency = #{urgency}
+            </if>
+            <if test="handlerId != null">
+                AND o.handler_id = #{handlerId}
+            </if>
+            <if test="reporterPhone != null and reporterPhone != ''">
+                AND o.reporter_phone = #{reporterPhone}
+            </if>
+            <if test="beginTime != null and beginTime != ''">
+                AND o.create_time &gt;= #{beginTime}
+            </if>
+            <if test="endTime != null and endTime != ''">
+                AND o.create_time &lt;= #{endTime}
+            </if>
+            <!-- 报修人：只能看自己提交的 -->
+            <if test="creatorId != null">
+                AND o.creator_id = #{creatorId}
+            </if>
+            <!-- 管理员的"只看与我相关"：我提交的 + 派给我的 -->
+            <if test="mineEmpId != null">
+                AND (o.creator_id = #{mineEmpId} OR o.handler_id = #{mineEmpId})
+            </if>
+        </where>
+        ORDER BY o.create_time DESC, o.id DESC
+    </select>
+
+    <!--
+        详情
+        images / finish_images 库里是逗号串，用 TypeHandler 映射成 List<String>。
+        只声明这两个特殊列，其余列靠自动映射（下划线转驼峰）
+    -->
+    <resultMap id="detailResultMap" type="com.pr0xs1.campusfix.pojo.OrderDetailVO">
+        <id property="id" column="id"/>
+        <result property="images" column="images"
+                typeHandler="com.pr0xs1.campusfix.handler.StringListTypeHandler"/>
+        <result property="finishImages" column="finish_images"
+                typeHandler="com.pr0xs1.campusfix.handler.StringListTypeHandler"/>
+    </resultMap>
+
+    <select id="getDetailById" resultMap="detailResultMap">
+        SELECT o.id,
+               o.order_no,
+               o.status,
+               <include refid="statusName"/> AS status_name,
+               o.reporter_name,
+               o.reporter_phone,
+               o.reporter_type,
+               o.building_id,
+               b.name AS building_name,
+               o.location,
+               o.category,
+               <include refid="categoryName"/> AS category_name,
+               o.urgency,
+               o.description,
+               o.images,
+               o.handler_id,
+               e.name AS handler_name,
+               o.assign_time,
+               o.finish_time,
+               o.finish_images,
+               o.score,
+               o.remark,
+               o.create_time
+        FROM repair_order o
+        LEFT JOIN building b ON b.id = o.building_id
+        LEFT JOIN emp e ON e.id = o.handler_id
+        WHERE o.id = #{id}
+          AND o.is_deleted = 0
+    </select>
+
+    <!--
+        提交报修
+        只插 13 列：单号、状态、提交人由 Service 算好，
+        其余（assign_time / finish_time / score 等）都留给后续流转去写
+    -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO repair_order
+            (order_no, reporter_name, reporter_phone, reporter_type, building_id, location,
+             category, urgency, description, images, status, creator_id, is_deleted)
+        VALUES
+            (#{orderNo}, #{reporterName}, #{reporterPhone}, #{reporterType}, #{buildingId}, #{location},
+             #{category}, #{urgency}, #{description}, #{images}, #{status}, #{creatorId}, 0)
+    </insert>
+
+    <!--
+        修改报修单
+        只允许改这 5 列。order_no / status / handler_id / create_time 根本不出现在 SET 里，
+        就算前端硬塞也改不动——这比在 Service 里逐个字段判断更可靠
+    -->
+    <update id="update">
+        UPDATE repair_order
+        SET location    = #{location},
+            category    = #{category},
+            urgency     = #{urgency},
+            description = #{description},
+            images      = #{images}
+        WHERE id = #{id}
+          AND is_deleted = 0
+    </update>
+
+    <update id="logicDelete">
+        UPDATE repair_order
+        SET is_deleted = 1
+        WHERE id = #{id}
+          AND is_deleted = 0
+    </update>
+
+    <!--
+        重复报修检测
+        同楼宇 + 同位置 + 同类型，24 小时内，且还没结束（0/1/2）
+        已完成或已取消的不算重复——那是历史单，不影响本次判断
+    -->
+    <select id="checkDuplicate" resultType="com.pr0xs1.campusfix.pojo.DuplicateCheckVO">
+        SELECT o.id AS order_id,
+               o.order_no,
+               <include refid="statusName"/> AS status_name
+        FROM repair_order o
+        WHERE o.is_deleted = 0
+          AND o.building_id = #{buildingId}
+          AND o.location = #{location}
+          AND o.category = #{category}
+          AND o.status IN (0, 1, 2)
+          AND o.create_time &gt;= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+        ORDER BY o.create_time DESC
+        LIMIT 1
+    </select>
+
+</mapper>
