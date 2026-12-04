@@ -2,6 +2,7 @@ package com.pr0xs1.campusfix.mapper;
 
 import com.pr0xs1.campusfix.pojo.Emp;
 import com.pr0xs1.campusfix.pojo.EmpDetailVO;
+import com.pr0xs1.campusfix.pojo.EmpInfoVO;
 import com.pr0xs1.campusfix.pojo.EmpOptionVO;
 import com.pr0xs1.campusfix.pojo.EmpQueryParam;
 import com.pr0xs1.campusfix.pojo.EmpVO;
@@ -40,6 +41,29 @@ public interface EmpMapper {
             "       create_time, update_time " +
             "FROM emp WHERE id = #{id}")
     Emp getById(@Param("id") Integer id);
+
+    /**
+     * 登录用：按用户名查完整实体（含密码）
+     * <p>
+     * 单独写一个而不是改 countByUsername：那个只返回计数，拿不到密码也就没法比对。
+     * username 上有唯一索引，最多一行。
+     */
+    @Select("SELECT id, username, password, name, gender, image, job, " +
+            "       entrydate AS entryDate, dept_id, phone, role, status, " +
+            "       create_time, update_time " +
+            "FROM emp WHERE username = #{username}")
+    Emp getByUsername(@Param("username") String username);
+
+    /**
+     * 登录返回体 / 当前用户：联 dept 取班组名，不查密码
+     * <p>
+     * 直接映射成 EmpInfoVO，前端拿到就能渲染顶栏和菜单。
+     * dept_id 靠下划线转驼峰映射成 deptId，班组为空时 LEFT JOIN 给 null
+     */
+    @Select("SELECT e.id, e.username, e.name, e.image, e.role, e.dept_id, d.name AS dept_name " +
+            "FROM emp e LEFT JOIN dept d ON d.id = e.dept_id " +
+            "WHERE e.id = #{id}")
+    EmpInfoVO getInfoById(@Param("id") Integer id);
 
     /**
      * 用户名是否已存在

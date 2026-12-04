@@ -248,9 +248,10 @@ public class OrderServiceImpl implements OrderService {
         Integer role = BaseContext.getRole();
 
         if (role == null) {
-            // 还没有 JWT：没带身份时不做限制，方便调接口。
-            // 接入 JWT 后这里改成直接拒绝（或由拦截器统一拦下未登录请求）
-            return;
+            // 拦截器已经保证受保护接口一定有登录态，走到这里只有一种可能：
+            // 某个接口被排除在拦截器之外却又调了这里。按未登录处理，
+            // 别像 JWT 接入前那样直接放行——那等于把全量数据裸奔
+            throw new BusinessException("未登录，请先登录");
         }
         if (empId == null) {
             throw new BusinessException("未获取到当前登录用户，请先登录");
@@ -278,8 +279,8 @@ public class OrderServiceImpl implements OrderService {
         Integer empId = BaseContext.getEmpId();
         Integer role = BaseContext.getRole();
         if (role == null || empId == null) {
-            // 同上，JWT 接入前不拦截
-            return;
+            // 同 applyDataScope：没有身份一律拒绝，不再"放行方便调试"
+            throw new BusinessException("未登录，请先登录");
         }
         if (role == ROLE_ADMIN) {
             return;

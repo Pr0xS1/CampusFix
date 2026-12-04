@@ -1,27 +1,72 @@
 package com.pr0xs1.campusfix.interceptor;
 
 import com.pr0xs1.campusfix.common.BaseContext;
+import com.pr0xs1.campusfix.exception.BusinessException;
+import com.pr0xs1.campusfix.util.JwtUtil;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 /**
- * 临时身份拦截器
+ * 登录态拦截器
  * <p>
- * 正式方案是校验 JWT 后把 id / role 放进 BaseContext。JWT 还没做，
- * 这里先从请求头 X-Emp-Id、X-Role 取，让"不能删自己""无权改他人密码"
- * 这类校验现在就能跑通、能测。
+ * 从请求头 {@code Authorization: Bearer <token>} 取 JWT，验签通过后把
+ * id / role 放进 {@link BaseContext}，业务层照旧 {@code BaseContext.getEmpId()} 取，
+ * 一行都不用改。
  * <p>
- * 换成 JWT 时只改这个类：解析 token、验签、取 id/role，然后 set 进 BaseContext。不用改业务代码。
+ * 校验失败直接抛 {@link BusinessException}，由 GlobalExceptionHandler 统一转成
+ * {@code {"code":0,"msg":"..."}}。拦截器里手写 response JSON 的话，等于把
+ * 统一响应的格式复制了一份，以后改 Result 结构要改两处。
  * <p>
- * 注意：不传这两个头不代表通过鉴权，只代表"没有身份"，需要身份的接口会明确报错。
+ * 做成 Bean 而不是 new：需要注入 {@link JwtUtil} 拿密钥配置。
+ * <p>
+ * 不校验的不代表安全，只代表"这个接口允许匿名"：目前只有登录、静态资源、/error。
  */
+@Component
 public class AuthInterceptor implements HandlerInterceptor {
+
+    private static final String HEADER = "Authorization";
+    private static final String BEARER_PREFIX = "Bearer ";
+
+    @Autowired
+    private JwtUtil jwtUtil;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        BaseContext.setEmpId(readInt(request.getHeader("X-Emp-Id")));
-        BaseContext.setRole(readInt(request.getHeader("X-Role")));
+        // 跨域预检请求不带 Authorization 头，拦下来会让所有跨域调用直接 401。
+        // 真正的业务请求还会再来一次，那时才校验
+        if (HttpMethod.OPTIONS.matches(request.getMethod())) {
+            return true;
+        }
+
+        // Tomcat 复用线程，上一个请求若在 afterCompletion 之前就异常退出，
+        // ThreadLocal 里可能还留着别人的 id，这里先兜一次底
+        BaseContext.clear();
+
+        String token = resolveToken(request);
+        if (token == null) {
+            throw new BusinessException("未登录，请先登录");
+        }
+
+        Claims claims;
+        try {
+            claims = jwtUtil.parse(token);   // 验签 + 过期校验一起做
+        } catch (ExpiredJwtException e) {
+            // 过期单独给文案，前端收到这句才会跳登录页而不是弹"凭证无效"
+            throw new BusinessException("登录已过期，请重新登录");
+        } catch (JwtException | IllegalArgumentException e) {
+            // 签名不对、格式不是 JWT、内容被改过
+            throw new BusinessException("登录凭证无效，请重新登录");
+        }
+
+        BaseContext.setEmpId(jwtUtil.getEmpId(claims));
+        BaseContext.setRole(jwtUtil.getRole(claims));
         return true;
     }
 
@@ -31,14 +76,20 @@ public class AuthInterceptor implements HandlerInterceptor {
         BaseContext.clear();
     }
 
-    private Integer readInt(String value) {
-        if (value == null || value.isBlank()) {
+    /**
+     * 取 token，同时兼容不带 Bearer 前缀的写法（有些前端图省事直接放 token 值）
+     */
+    private String resolveToken(HttpServletRequest request) {
+        String header = request.getHeader(HEADER);
+        if (header == null || header.isBlank()) {
             return null;
         }
-        try {
-            return Integer.valueOf(value.trim());
-        } catch (NumberFormatException e) {
-            return null;
+        String value = header.trim();
+        // regionMatches 忽略大小写：规范是 Bearer，但实际会有人写 bearer
+        if (value.length() > BEARER_PREFIX.length()
+                && value.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())) {
+            value = value.substring(BEARER_PREFIX.length()).trim();
         }
+        return value.isEmpty() ? null : value;
     }
 }
