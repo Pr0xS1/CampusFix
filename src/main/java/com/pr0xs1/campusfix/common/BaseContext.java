@@ -6,8 +6,8 @@ package com.pr0xs1.campusfix.common;
  * 用 ThreadLocal 存，一次请求一个线程，Service 层直接 {@link #getEmpId()} 取，
  * 不用每个方法都从 Controller 往下传参数。
  * <p>
- * 现在还没有 JWT，由 {@code AuthInterceptor} 从请求头 X-Emp-Id / X-Role 里取。
- * 接入 JWT 后只需要改拦截器解析 token 那一段，Service 里的调用一行都不用动。
+ * 由 {@code AuthInterceptor} 校验 JWT 后写入。所以走到 Service 的业务代码时，
+ * 这两个值一定不为 null；只有登录、静态资源这类白名单接口才可能为空。
  */
 public class BaseContext {
 

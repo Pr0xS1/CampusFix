@@ -1,6 +1,7 @@
 package com.pr0xs1.campusfix.config;
 
 import com.pr0xs1.campusfix.interceptor.AuthInterceptor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -11,12 +12,12 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 
 /**
- * 静态资源映射
+ * 静态资源映射与拦截器注册
  * <p>
  * FileController 上传成功后返回 /upload/xxx/2026/11/22/yyy.png，
  * 这个路径需要能直接访问到磁盘文件，否则前端 img 标签全是 404。
  * <p>
- * 上线时通常改由 Nginx 直接托管 upload 目录，那时可以删掉这个类。
+ * 上线时通常改由 Nginx 直接托管 upload 目录，那时可以删掉静态映射这段。
  */
 @Configuration
 public class WebMvcConfig implements WebMvcConfigurer {
@@ -27,6 +28,10 @@ public class WebMvcConfig implements WebMvcConfigurer {
      */
     @Value("${campusfix.upload.path:./upload}")
     private String uploadPath;
+
+    /** 注入容器里的那个 Bean，不要 new：它需要 JwtUtil 的密钥配置 */
+    @Autowired
+    private AuthInterceptor authInterceptor;
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
@@ -45,9 +50,18 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        // 拦截所有接口填充当前用户；静态资源不需要，排掉省一次判断
-        registry.addInterceptor(new AuthInterceptor())
+        // 默认全部接口都要登录，只有下面三个例外。
+        // 白名单写"排除"而不是"只拦业务接口"：以后新增接口忘了登记，
+        // 结果是被保护住（多一次 401），而不是裸奔
+        registry.addInterceptor(authInterceptor)
                 .addPathPatterns("/**")
-                .excludePathPatterns("/upload/**");
+                .excludePathPatterns(
+                        // 登录接口本身没有 token 可带，必须放行
+                        "/auth/login",
+                        // 图片是给 <img> 直接加载的，浏览器不会带 Authorization 头
+                        "/upload/**",
+                        // Boot 的默认错误转发路径，拦下来会让 404/500 的响应体被覆盖成"未登录"
+                        "/error"
+                );
     }
 }
